@@ -518,33 +518,6 @@ export default function PartyStatement({ partyType = 'Customer' }) {
         </div>
       )}
 
-      {/* ── What it comes to ──
-          Placed before the ledger, not after it: this is the sentence the
-          statement exists to say, and it should not require scrolling past
-          two hundred entries to hear. */}
-      {partyId && !loading && meta && (
-        <div className="ps-summary">
-          <div className="ps-summary-main">
-            <span className="ps-summary-label">
-              Balance as on {prettyDate(toDate)}
-            </span>
-            <span className={`ps-summary-value ${(closingSide || 'Dr').toLowerCase()}`}>
-              {fmtBal(closingBal, closingSide)}
-            </span>
-          </div>
-          <div className="ps-summary-meta">
-            <span className="ps-summary-open">
-              Opened {fmtBal(openingBal, meta.opening_side)}
-            </span>
-            {Math.abs(netChange) > 0.004 && (
-              <span className={`ps-summary-delta ${netChange > 0 ? 'up' : 'down'}`}>
-                {netChange > 0 ? '↑' : '↓'} ₹{formatINR(Math.abs(netChange))}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* ── Column header ── */}
       {partyId && (
         <div className="ps-col-header">
@@ -602,9 +575,18 @@ export default function PartyStatement({ partyType = 'Customer' }) {
             <span className="ps-col-bal" />
           </div>
           <div className="ps-stmt-footer-row ps-stmt-footer-closing">
-            <span className="ps-stmt-footer-label ps-stmt-closing-lbl">Closing Balance</span>
-            <span className="ps-col-dr ps-special-dash">—</span>
-            <span className="ps-col-cr ps-special-dash">—</span>
+            <span className="ps-stmt-footer-label ps-stmt-closing-lbl">
+              Closing Balance
+              {/* How the balance moved over the period — the one figure this
+                  statement did not already state somewhere. It rides in the
+                  row that is already pinned here, in the space two dead "—"
+                  placeholders were occupying, so it costs no height. */}
+              {Math.abs(netChange) > 0.004 && (
+                <span className={`ps-stmt-delta ${netChange > 0 ? 'up' : 'down'}`}>
+                  {netChange > 0 ? '↑' : '↓'} ₹{formatINR(Math.abs(netChange))}
+                </span>
+              )}
+            </span>
             <span className={`ps-col-bal ps-stmt-closing-val ${closingSide.toLowerCase()}`}>
               {fmtBal(closingBal, closingSide)}
             </span>

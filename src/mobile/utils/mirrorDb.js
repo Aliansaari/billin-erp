@@ -142,7 +142,7 @@ CREATE TABLE IF NOT EXISTS parties (
   credit_days   INTEGER,
   -- Money is an INTEGER count of paise, never REAL.
   --
-  -- SQLite's REAL is a double, so storing rupees in one would reintroduce
+  -- A SQLite REAL is a double, so storing rupees in one would reintroduce
   -- exactly the drift the checksum exists to detect: the device and the shop
   -- could hold "the same" balance and disagree in the second decimal place.
   -- Integers are exact, and rupees are produced at the display edge.
@@ -186,7 +186,7 @@ CREATE TABLE IF NOT EXISTS response_cache (
   synced_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS response_cache_synced ON response_cache(synced_at);
--- Superseded by response_cache; dropped so it cannot linger holding stale
+-- Superseded by response_cache, dropped so it cannot linger holding stale
 -- figures that nothing reads and nobody would think to check.
 DROP TABLE IF EXISTS statements;
 `;
@@ -212,8 +212,18 @@ async function migrate(db) {
   try {
     await db.execute('DROP TABLE IF EXISTS parties; DROP TABLE IF EXISTS products;');
     // Both sets must resync before anything may be served from them.
+    /* Two calls, not one string.
+     *
+     * execute() takes a different code path the moment the SQL mentions
+     * DELETE FROM: it strips every newline and splits on ';' before handing
+     * the result to sqlite3_exec (UtilsSQLCipher.swift). With newlines gone
+     * a `--` comment swallows the rest of the statement, and a ';' inside
+     * one splits it in the wrong place. Keeping the DELETE on its own,
+     * comment-free, keeps both hazards out of reach. */
     await db.execute(
-      "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER);" +
+      'CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT, updated_at INTEGER);',
+    );
+    await db.run(
       "DELETE FROM meta WHERE key LIKE '%_trusted' OR key LIKE '%_checksum' OR key LIKE '%_synced_at';",
     );
     await db.run(
@@ -407,3 +417,31 @@ export async function selfTest() {
 try {
   window.addEventListener('zehen:session-changed', () => { closeMirror(); });
 } catch { /* no window */ }
+
+/**
+ * What the mirror actually holds, in one short string.
+ *
+ * Written because "statements are not showing offline" has at least four
+ * distinct causes that look identical from the outside: nothing was ever
+ * written, the write failed, the read used a different key, or the schema
+ * migration is wiping the database on every open. Guessing between them
+ * costs a build and an install each time, and has already cost several.
+ */
+export async function mirrorDiag() {
+  if (!mirrorAvailable()) return 'not native';
+  const scope = sessionScope();
+  if (!scope) return 'no scope';
+  const db = await openMirror();
+  if (!db) return `open failed: ${lastOpenError || '?'}`;
+  const one = async (sql) => {
+    try { const r = await db.query(sql); return Object.values(r?.values?.[0] || {})[0]; }
+    catch (e) { return 'err'; }
+  };
+  const ver    = await one("SELECT value AS v FROM meta WHERE key = 'schema_version';");
+  const cached = await one('SELECT COUNT(*) AS n FROM response_cache;');
+  const parts  = await one('SELECT COUNT(*) AS n FROM parties;');
+  const prods  = await one('SELECT COUNT(*) AS n FROM products;');
+  const keys   = await one("SELECT COUNT(*) AS n FROM response_cache WHERE cache_key LIKE 'statement%';");
+  const movs   = await one("SELECT COUNT(*) AS n FROM response_cache WHERE cache_key LIKE 'movement%';");
+  return `v${ver ?? '?'} p${parts ?? '?'} i${prods ?? '?'} cache${cached ?? '?'}(s${keys ?? '?'} m${movs ?? '?'})`;
+}

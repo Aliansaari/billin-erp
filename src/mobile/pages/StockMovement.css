@@ -66,85 +66,113 @@
 }
 
 /* ── Stats card ──────────────────────────────────────────────────────── */
+/* ── Product summary ─────────────────────────────────────────────────
+ *
+ * Seven tiles of equal weight is a list, not a hierarchy: the figure anyone
+ * opens this screen for sat the same size as the purchase rate, and two of
+ * them showed the same number. One card, one dominant figure, everything
+ * else supporting it.
+ *
+ * The card sits on the app ground rather than the surface, because a raised
+ * panel needs something to be raised FROM — on matching backgrounds the
+ * shadow reads as a smudge. */
 .sm-stats {
-  padding: 14px;
-  background: var(--c-bg-surface);
+  /* Never give up height to the scroller below. Flex children shrink by
+     default, which is how a taller card came to crush the chips rather than
+     simply pushing the list down. */
+  flex: none;
+  padding: 12px 14px;
+  background: var(--c-bg-app);
   border-bottom: 1px solid var(--c-border-soft);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* ── The answer ──────────────────────────────────────────────────────
- *
- * Seven tiles of equal weight is a list, not a hierarchy: the number you
- * came for sat the same size as the purchase rate, and two of them showed
- * the same figure. One thing is dominant here, and everything else is
- * support. */
-.sm-hero {
+  /* Shared elevation. Light: a drop shadow. Dark: an inset hairline along
+     the top edge, which reads as light catching a raised lip — the cue a
+     black shadow cannot give on a near-black ground. See --elev-1. */
+.sm-card {
+  background: var(--c-bg-surface);
+  /* --c-border, not --c-border-soft. Measured in dark: the card face
+     (#141417) and the page behind it (#0C0C0E) differ by a contrast ratio of
+     1.06 — invisible. A black shadow does nothing on a near-black ground, so
+     the edge is the ONLY thing separating the card from the page there, and
+     it has to actually be visible. */
+  border: 1px solid var(--c-border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--elev-1);
+}
+
+.sm-card-top {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px;
+  padding: 14px 16px 12px;
 }
-.sm-hero-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.sm-hero-label {
-  font-size: 11px; font-weight: 650; letter-spacing: 0.07em;
+.sm-card-lead, .sm-card-trail { display: flex; flex-direction: column; min-width: 0; }
+.sm-card-trail { align-items: flex-end; text-align: right; }
+
+/* One key style for every label on the card, so they cannot drift apart. */
+.sm-k {
+  font-size: 10px; font-weight: 650; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--c-text-soft);
+  white-space: nowrap;
 }
-.sm-hero-value {
-  font-size: 34px; font-weight: 700; line-height: 1.05;
-  letter-spacing: -0.02em; color: var(--c-text);
+
+.sm-card-big {
+  margin-top: 4px;
+  font-size: 32px; font-weight: 700; line-height: 1.05;
+  letter-spacing: -0.025em; color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
-.sm-hero-value small {
-  font-size: 14px; font-weight: 600; margin-left: 5px;
+/* Set well down from the figure it qualifies: at a similar weight it
+   competed with the quantity instead of labelling it. */
+.sm-card-big small {
+  font-size: 13px; font-weight: 600; margin-left: 4px;
   color: var(--c-text-soft); letter-spacing: 0;
+  text-transform: lowercase;
 }
-.sm-hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
-.sm-hero-side-label {
-  font-size: 10.5px; font-weight: 650; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--c-text-soft);
-}
-.sm-hero-side-value {
+.sm-card-val {
+  margin-top: 4px;
   font-size: 17px; font-weight: 650; color: var(--c-text);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Buy → Sell → Margin ─────────────────────────────────────────────
- *
- * Read as a sentence rather than as three unrelated boxes: the arrow makes
- * the first two a progression, and the margin is set apart because it is the
- * conclusion they lead to. */
-.sm-rates {
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 12px;
+/* Divided cells on the app ground, so the strip reads as the base of the
+   card rather than more of its face. */
+.sm-card-strip {
+  display: flex;
+  border-top: 1px solid var(--c-border-soft);
   background: var(--c-bg-app);
-  border: 1px solid var(--c-border-soft);
-  border-radius: 12px;
 }
-.sm-rate { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.sm-rate-label {
-  font-size: 10px; font-weight: 650; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--c-text-soft);
+.sm-cell {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border-right: 1px solid var(--c-border-soft);
 }
-.sm-rate-value {
-  font-size: 15px; font-weight: 650; color: var(--c-text);
-  font-variant-numeric: tabular-nums; white-space: nowrap;
+.sm-cell:last-child { border-right: 0; }
+.sm-cell b {
+  display: block;
+  margin-top: 2px;
+  font-size: 14.5px; font-weight: 650; color: var(--c-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.sm-rate-value small {
-  font-size: 11px; font-weight: 600; margin-left: 4px; color: var(--c-text-soft);
+.sm-cell b em {
+  font-style: normal; font-weight: 600; font-size: 12.5px;
+  color: var(--c-text-soft);
 }
-.sm-rate-arrow { color: var(--c-text-soft); font-size: 13px; margin: 10px 0 0; }
-.sm-sale { color: var(--c-primary); }
-
-/* Pushed to the right edge so it reads as the result of the two before it. */
-.sm-rate-margin {
-  margin-left: auto; align-items: flex-end; text-align: right;
-  padding-left: 10px; border-left: 1px solid var(--c-border-soft);
-}
-.sm-rate-margin .sm-rate-value { color: var(--c-success); }
-.sm-rate-margin.is-loss .sm-rate-value { color: var(--c-error); }
+/* Scoped to beat `.sm-cell b`, which sets the base colour.
+   Unscoped, .sm-gain (0,1,0) loses to .sm-cell b (0,1,1) and the margin
+   rendered as plain body text in both themes — the one figure on the card
+   whose colour carries meaning. */
+.sm-cell b.sm-sale { color: var(--c-primary); }
+.sm-cell b.sm-gain { color: var(--c-success); }
+.sm-cell b.sm-loss { color: var(--c-danger); }
 
 /* Absent unless it has something to say. */
 .sm-drift {
@@ -152,6 +180,64 @@
   padding: 8px 10px; border-radius: 10px;
   background: var(--c-warning-soft);
   color: var(--c-warning);
+}
+
+/* ── Filter chips ───────────────────────────────────────────────────
+ * Restored verbatim. Rewriting the stats block above replaced
+ * everything up to .sm-thead, and these lived in between — which is
+ * why the chips collapsed into an unpadded, clipped row against the
+ * left edge. */
+.sm-chips {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 10px 14px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  background: var(--c-bg-app);
+  border-bottom: 1px solid var(--c-border-soft);
+}
+.sm-chips::-webkit-scrollbar { display: none; }
+
+.sm-chip {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: var(--c-bg-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-pill);
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--c-text-soft);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 120ms;
+  font-family: inherit;
+}
+.sm-chip:active { transform: scale(0.97); }
+.sm-chip.active {
+  background: var(--c-primary);
+  color: #fff;
+  border-color: var(--c-primary);
+}
+
+/* ── Ledger list ─────────────────────────────────────────────────────
+ *
+ * Restored. Rewriting the stats block replaced everything up to .sm-thead,
+ * and this lived in between — so the one element carrying `flex: 1;
+ * overflow-y: auto` vanished. .sm-screen is a column flexbox with
+ * overflow:hidden, so with nothing claiming the leftover height and nothing
+ * scrolling, the list simply ran past the bottom of the screen and the rows
+ * above it were squeezed instead. That is both reported symptoms — the list
+ * would not scroll, and the filter chips were crushed to slivers — from one
+ * deletion. */
+.sm-list-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--c-bg-surface);
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
 }
 
 /* Was display:none, which left every row showing three bare numbers —
