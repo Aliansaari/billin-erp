@@ -836,6 +836,44 @@ async function runCompanySchemaMigrations(sequelize) {
       ALTER TABLE staff_members ADD COLUMN IF NOT EXISTS emergency_phone VARCHAR(20);
     END $staff_profile$;
   `);
+
+  // ── Card machine (Paytm EDC) ────────────────────────────────────────
+  // Settings singleton + one row per amount sent to the machine, written
+  // BEFORE the send so a paid-but-unbilled payment is never lost.
+  await sequelize.query(`
+    DO $card_machine$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'card_machine_settings') THEN
+        CREATE TABLE card_machine_settings (
+          id            INTEGER PRIMARY KEY DEFAULT 1,
+          config        JSONB NOT NULL DEFAULT '{}'::jsonb,
+          modified_date TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+        );
+      END IF;
+      IF NOT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'card_payments') THEN
+        CREATE TABLE card_payments (
+          card_payment_id SERIAL PRIMARY KEY,
+          provider        VARCHAR(16) NOT NULL DEFAULT 'paytm',
+          merchant_txn_id VARCHAR(40) NOT NULL UNIQUE,
+          txn_time        VARCHAR(25) NOT NULL,
+          amount          NUMERIC(12,2) NOT NULL,
+          status          VARCHAR(12) NOT NULL DEFAULT 'sending',  -- sending | pending | success | failed | abandoned
+          message         TEXT,
+          bill_ref        VARCHAR(40),
+          sales_bill_id   INTEGER,
+          pay_method      VARCHAR(30),
+          card_last4      VARCHAR(4),
+          rrn             VARCHAR(40),
+          auth_code       VARCHAR(20),
+          details         JSONB,
+          dismissed       BOOLEAN DEFAULT false,
+          user_id         INTEGER,
+          created_date    TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+          modified_date   TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX card_payments_open_idx ON card_payments (status, created_date);
+      END IF;
+    END $card_machine$;
+  `);
 }
 
 module.exports = { runCompanySchemaMigrations };

@@ -6,7 +6,10 @@ import dayjs from 'dayjs';
 import { salesAPI, salesDraftAPI, partyAPI, productAPI, categoryAPI, settingsAPI, godownAPI, salesmanAPI, membershipAPI } from '../../api';
 import { evaluateMembership, autoDiscountToApply } from '../../utils/membershipDiscount';
 import { printDocument, shareBillViaWhatsApp, whatsappReady } from '../../services/printer';
-import { whatsappAPI } from '../../api';
+import { whatsappAPI, cardMachineAPI } from '../../api';
+import { CardMachineSetup, CardPayDialog } from '../../components/CardMachine';
+import useAuthStore from '../../store/authStore';
+import { hasPermission } from '../../utils/perms';
 import { useUnsavedChangesWarning } from '../../hooks/useUnsavedChangesWarning';
 import useBillAutosave from '../../hooks/useBillAutosave';
 import useBack from '../../hooks/useBack';
@@ -293,6 +296,26 @@ export default function SalesBillForm() {
   const billLoadedRef = useRef(false);
   // Tracks if user manually typed in paid_amount — prevents auto-fill from overwriting credit customers
   const paidEditedRef = useRef(false);
+  // Card machine (Paytm EDC): send the amount, wait, then save. A payment
+  // taken on the machine is linked to the bill when it saves; one that never
+  // got a bill comes back as a notice on the next bill. components/CardMachine.
+  const authUser = useAuthStore((s) => s.user);
+  const canSetupCard = hasPermission(authUser, 'settings.manage_company');
+  const [cardCfg, setCardCfg] = useState(null);
+  const [cardPayOpen, setCardPayOpen] = useState(false);
+  const [cardSetupOpen, setCardSetupOpen] = useState(false);
+  const [cardUnbilled, setCardUnbilled] = useState([]);
+  const [cardLinked, setCardLinked] = useState(null);
+  const pendingChargeRef = useRef(null);
+  const loadCardMachine = useCallback(() => {
+    cardMachineAPI.config().then(({ data }) => {
+      setCardCfg(data);
+      if (data?.enabled && !isEdit) {
+        cardMachineAPI.unbilled().then(({ data: rows }) => setCardUnbilled(Array.isArray(rows) ? rows : [])).catch(() => {});
+      }
+    }).catch(() => setCardCfg(null));
+  }, [isEdit]);
+  useEffect(() => { loadCardMachine(); }, [loadCardMachine]);
   // Cash received state — for walk-in cash billing change calculation (not saved to DB)
   const [cashReceived, setCashReceived] = useState(0);
 
@@ -1969,6 +1992,11 @@ export default function SalesBillForm() {
       const{data}=isEdit?await salesAPI.update(id,body):await salesAPI.create(body);
       message.success(`Bill ${data.bill_number} ${isEdit?'updated':'saved'}!`);
       if (!isEdit) autosaveRef.current?.settled();
+      if (pendingChargeRef.current && data?.sales_bill_id) {
+        const chargeId = pendingChargeRef.current;
+        pendingChargeRef.current = null;
+        await cardMachineAPI.link(chargeId, data.sales_bill_id).catch(() => {});
+      }
       // Audit BILLS-2 — successful save: mint a fresh idempotency key
       // so the next bill (on a "new bill" reset) uses a different key.
       // Without this, a "create another" workflow would re-use the
@@ -2037,6 +2065,10 @@ export default function SalesBillForm() {
     setAmountVal(''); setAmountGstRate(0); setAmountHsnCode(''); setAmountDesc('');
     setRecalledDraftId(null);
     setInlineReturnItems([]);
+    pendingChargeRef.current = null;
+    setCardLinked(null);
+    setCardUnbilled([]);
+    loadCardMachine();
     // Ready for the next bill — land on the Customer box, not the scanner.
     setTimeout(()=>customerRef.current?.focus(),50);
   };
@@ -2363,6 +2395,50 @@ export default function SalesBillForm() {
       },
     });
   }, [handleSave, id]);
+
+  // ── Card machine handlers ──
+  const openCardPay = async () => {
+    if (billMode !== 'amount' && items.length === 0) { message.warning('Add at least one item'); return; }
+    // Same checks as Save, so money is never taken for a bill that can't save.
+    try { await form.validateFields(); } catch (e) { message.warning((e?.errorFields || []).flatMap((f) => f.errors || []).find((m) => m && m.trim()) || 'Fill in the bill first'); return; }
+    if (!(maxPaid > 0)) { message.warning('Nothing to collect on this bill'); return; }
+    setCardPayOpen(true);
+  };
+  const applyCardCharge = (c) => {
+    pendingChargeRef.current = c.id;
+    setCardLinked(c);
+    const pm = String(c.pay_method || '').toUpperCase();
+    if (pm.includes('UPI')) form.setFieldValue('payment_method', 'UPI');
+    else if (pm || !['Card', 'UPI'].includes(form.getFieldValue('payment_method'))) form.setFieldValue('payment_method', 'Card');
+    form.setFieldValue('paid_amount', Math.min(c.amount, maxPaid));
+    paidEditedRef.current = true;
+  };
+  const onCardPaid = (c) => {
+    setCardPayOpen(false);
+    applyCardCharge(c);
+    // Save exactly as F1 would (print prompt included).
+    setTimeout(() => handleSaveWithPrintPrompt(), 0);
+  };
+  const takeUnbilledCharge = (c) => {
+    applyCardCharge(c);
+    setCardUnbilled((u) => u.filter((x) => x.id !== c.id));
+    message.info('Card payment added. Finish the bill and press F1 to save.');
+  };
+  // The card payment stays the amount paid while the bill is still changing.
+  useEffect(() => {
+    if (cardLinked) form.setFieldValue('paid_amount', Math.min(cardLinked.amount, maxPaid));
+  }, [cardLinked, maxPaid, form]);
+  const dismissUnbilledCharge = (c) => {
+    Modal.confirm({
+      title: 'Dismiss this card payment?',
+      content: `₹${fmtN(c.amount)} was paid on the machine. Dismiss only if it is already billed or refunded.`,
+      okText: 'Dismiss', okButtonProps: { danger: true },
+      onOk: async () => {
+        await cardMachineAPI.dismiss(c.id).catch(() => {});
+        setCardUnbilled((u) => u.filter((x) => x.id !== c.id));
+      },
+    });
+  };
 
   // F2 Date popup — opens the classic accounting-style smart-input popup, focused
   // on the form's current bill_date. On confirm, writes back to the
@@ -3599,6 +3675,30 @@ export default function SalesBillForm() {
                     </Form.Item>
                   </div>
                 )}
+                {/* Card machine — send the amount, or show the payment
+                    already taken for this bill. */}
+                {cardLinked ? (
+                  <div className="cm-linked">✓ ₹{fmtN(cardLinked.amount)} paid on {cardCfg?.machine_name || 'card machine'}{cardLinked.card_last4 ? ` · •••• ${cardLinked.card_last4}` : ''}
+                    {cardLinked.amount > maxPaid && maxPaid > 0 && <span className="cm-over"> · ₹{fmtN(cardLinked.amount - maxPaid)} more than the bill</span>}</div>
+                ) : (cardCfg?.enabled && !isEdit && maxPaid > 0 && (cardCfg.modes || []).includes(paymentMethod) && (
+                  <button type="button" className="cm-send-btn" onClick={openCardPay}
+                    title="Send the amount to the card machine and save the bill once it is paid">
+                    <span className="cm-logo">paytm</span>Send ₹{fmtN(maxPaid)} to machine
+                  </button>
+                ))}
+                {!isEdit && !cardLinked && cardUnbilled.length > 0 && (() => {
+                  const c = cardUnbilled[0];
+                  const at = c.created_date ? dayjs(c.created_date).format('D MMM, h:mm A') : '';
+                  return (
+                    <div className="cm-unbilled">
+                      <b>₹{fmtN(c.amount)}</b> was paid on the card machine{at ? ` (${at})` : ''} but no bill was saved.
+                      <div className="acts">
+                        <button type="button" className="use" onClick={() => takeUnbilledCharge(c)}>Use on this bill</button>
+                        <button type="button" onClick={() => dismissUnbilledCharge(c)}>Dismiss</button>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* 3-column row so the Return button sits BETWEEN the
                     "Return ₹" label and the amount box (visible by default
                     so the operator notices it without hovering). Smaller
@@ -3752,7 +3852,7 @@ export default function SalesBillForm() {
       <Modal
         open={colsModalOpen}
         onCancel={() => setColsModalOpen(false)}
-        title="Customize columns"
+        title="Customize"
         footer={
           <div className="sbf-cols-footer">
             <button
@@ -3810,8 +3910,24 @@ export default function SalesBillForm() {
               </div>
             );
           })}
+          {canSetupCard && (
+            <div className="sbf-cust-group">
+              <div className="sbf-cust-group-lbl">Payments</div>
+              <div className="sbf-cust-row" role="button" tabIndex={0}
+                onClick={() => { setColsModalOpen(false); setCardSetupOpen(true); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') { setColsModalOpen(false); setCardSetupOpen(true); } }}>
+                <span className="cm-logo">paytm</span>
+                <span className="sbf-cust-row-lbl">Card machine</span>
+                <span className={`sbf-cust-state${cardCfg?.enabled ? ' on' : ''}`}>{cardCfg?.enabled ? 'On' : 'Set up'}</span>
+              </div>
+            </div>
+          )}
         </div>
       </Modal>
+
+      <CardMachineSetup open={cardSetupOpen} onClose={() => setCardSetupOpen(false)} onSaved={loadCardMachine} />
+      <CardPayDialog open={cardPayOpen} amount={maxPaid} maxAmount={maxPaid} billRef={billNo || nextBillNoPreview}
+        machineName={cardCfg?.machine_name} onPaid={onCardPaid} onClose={() => setCardPayOpen(false)} />
 
       {/* In-form Drafts modal — Recall replays into THIS form (no route
           change) so the operator stays in their billing flow. */}

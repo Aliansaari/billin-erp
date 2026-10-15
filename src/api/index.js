@@ -632,6 +632,20 @@ export const complianceAPI = {
 // WhatsApp delivery — Web (Baileys) + official Cloud-API. Status/send are
 // available to any operator (the send surfaces poll status to decide auto-send
 // vs. deep-link fallback); the rest are Super-Admin config endpoints.
+// Card machine (Paytm EDC): send the bill amount to the machine and wait.
+export const cardMachineAPI = {
+  config:       () => api.get('/card-machine/config'),
+  getSettings:  () => api.get('/card-machine/settings'),
+  saveSettings: (data) => api.put('/card-machine/settings', data),
+  test:         (data) => api.post('/card-machine/test', data),
+  charge:       (amount, bill_ref) => api.post('/card-machine/charges', { amount, bill_ref }),
+  check:        (id) => api.get(`/card-machine/charges/${id}`),
+  abandon:      (id) => api.post(`/card-machine/charges/${id}/abandon`),
+  link:         (id, sales_bill_id) => api.post(`/card-machine/charges/${id}/link`, { sales_bill_id }),
+  unbilled:     () => api.get('/card-machine/charges/unbilled'),
+  dismiss:      (id) => api.post(`/card-machine/charges/${id}/dismiss`),
+};
+
 export const whatsappAPI = {
   status:       () => api.get('/whatsapp/status'),
   send:         (payload) => api.post('/whatsapp/send', payload),

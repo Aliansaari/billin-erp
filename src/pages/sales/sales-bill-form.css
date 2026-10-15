@@ -1000,6 +1000,8 @@
   position: relative;
 }
 .sbf-cust-row + .sbf-cust-row { margin-top: 2px; }
+.sbf-cust-state { font-size: 11px; font-weight: 700; color: var(--fg-tertiary); }
+.sbf-cust-state.on { color: var(--success); }
 .sbf-cust-row:hover {
   background: var(--bg-muted);
 }
