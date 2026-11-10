@@ -1,0 +1,199 @@
+/* ============================================================================
+ * PurchaseReturnForm — return-only layer on top of purchase-bill-form.css.
+ *
+ * The return screen uses the purchase entry's own layout classes (pbf-*),
+ * so the two screens stay in step. Everything here is scoped to
+ * `.pbf-page.prf-return` and covers only what makes it a RETURN:
+ *   · crimson accent instead of the purchase accent
+ *   · faint diagonal stripe + red-tinted top band
+ *   · crimson "Return total" hero
+ *   · link-to-bill pill, supplier balance chip, amount-only panel
+ * ========================================================================== */
+
+.pbf-page.prf-return {
+  --accent:       #B91C1C;
+  --accent-hover: #991B1B;
+  --accent-bg:    rgba(185, 28, 28, 0.12);
+  --prf-stripe:   rgba(185, 28, 28, 0.035);
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      transparent 0, transparent 60px,
+      var(--prf-stripe) 60px, var(--prf-stripe) 61px
+    );
+}
+[data-theme="modern-dark"] .pbf-page.prf-return,
+[data-theme="classic-dark"] .pbf-page.prf-return {
+  --accent:       #EF4444;
+  --accent-hover: #F87171;
+  --accent-bg:    rgba(239, 68, 68, 0.16);
+  --prf-stripe:   rgba(239, 68, 68, 0.04);
+}
+
+.prf-return .pbf-top {
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent) 8%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 3%, transparent) 60%,
+    transparent 100%);
+  border-bottom-color: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.prf-chip-arrow { margin-right: 6px; font-size: 13px; line-height: 1; }
+
+/* Supplier · Link to bill · Reason · Balance */
+.prf-return .prf-top-row {
+  grid-template-columns:
+    minmax(240px, 340px)   /* Supplier     */
+    minmax(170px, 210px)   /* Linked bill  */
+    minmax(220px, 320px)   /* Reason       */
+    auto;                  /* Balance chip */
+  align-items: center;
+}
+
+.prf-link-btn {
+  height: 32px;
+  padding: 0 12px;
+  background: var(--bg-panel);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 7px;
+  color: var(--accent);
+  font: inherit; font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  transition: background .15s, border-color .15s;
+}
+.prf-link-btn:hover {
+  background: var(--accent-bg);
+  border-style: solid;
+}
+.prf-link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.prf-ref-pill {
+  height: 32px;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 0 4px 0 12px;
+  background: var(--accent-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 7px;
+  font-size: 13px;
+  min-width: 0;
+}
+.prf-ref-lbl {
+  font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--accent);
+}
+.prf-ref-val {
+  color: var(--fg-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; flex: 1;
+}
+.prf-ref-clear {
+  width: 24px; height: 24px;
+  display: grid; place-items: center;
+  background: transparent; border: 0; border-radius: 5px;
+  color: var(--accent);
+  font-size: 16px; line-height: 1;
+  cursor: pointer;
+}
+.prf-ref-clear:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+.prf-party-bal {
+  display: inline-flex; align-items: baseline; gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.prf-party-bal .k {
+  font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--fg-tertiary);
+}
+.prf-party-bal .v { font-variant-numeric: tabular-nums; color: var(--fg-primary); }
+.prf-party-bal .v.cr { color: var(--danger); }
+
+/* Entry row — Barcode · Category · Product · Size · Qty · Rate · Disc% ·
+   GST% · ADD. No +Add-product cell, so the first cell closes the frame. */
+.prf-return .prf-entry-grid {
+  grid-template-columns:
+    minmax(140px, 180px)   /* Barcode  */
+    minmax(180px, 250px)   /* Category */
+    minmax(240px, 400px)   /* Product  */
+    minmax(70px,  90px)    /* Size     */
+    minmax(72px,  90px)    /* Qty      */
+    minmax(94px,  120px)   /* Rate     */
+    minmax(64px,  80px)    /* Disc%    */
+    minmax(64px,  80px)    /* GST%     */
+    minmax(96px,  110px);  /* +ADD     */
+}
+@media (max-width: 1200px) {
+  .prf-return .prf-entry-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .prf-return .prf-entry-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Amount-only panel — sits where the entry row would. */
+.prf-amount-panel {
+  margin: 4px 0 6px;
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 24px;
+  align-items: center;
+  background: var(--accent-bg);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: 10px;
+}
+.prf-amount-title {
+  font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.prf-amount-hint { font-size: 12.5px; color: var(--fg-secondary); max-width: 640px; }
+/* The ₹ prefix wraps the number box in an affix wrapper; only the wrapper
+   keeps a border, or it reads as a box inside a box. */
+.prf-return .prf-amount-panel .ant-input-number-affix-wrapper {
+  height: 44px;
+  background: var(--bg-panel) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 7px !important;
+  align-items: center;
+}
+.prf-return .prf-amount-panel .ant-input-number-affix-wrapper-focused {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-bg) !important;
+}
+.prf-return .prf-amount-panel .ant-input-number-affix-wrapper .ant-input-number {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.prf-return .prf-amount-panel .ant-input-number-prefix { font-size: 18px; color: var(--fg-tertiary); }
+.prf-return .prf-amount-panel .ant-input-number-input { font-size: 20px !important; }
+
+/* Return total — crimson hero instead of the purchase entry's ink one,
+   so a return never reads as a purchase at a glance. */
+.prf-return .pbf-payment .pbf-net-hero {
+  background: var(--accent);
+  color: #FFF8F6;
+  box-shadow:
+    0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.prf-return .pbf-net-hero .k { color: rgba(255, 248, 246, 0.78); }
+[data-theme="modern-dark"] .prf-return .pbf-payment .pbf-net-hero,
+[data-theme="classic-dark"] .prf-return .pbf-payment .pbf-net-hero {
+  background: color-mix(in srgb, var(--accent) 78%, #000);
+  color: #FFF8F6;
+}
+[data-theme="modern-dark"] .prf-return .pbf-net-hero .k,
+[data-theme="classic-dark"] .prf-return .pbf-net-hero .k { color: rgba(255, 248, 246, 0.75); }
+
+/* Ref-bill picker modal renders in a portal, outside the page, so the
+   colour tokens it uses are set on the list itself. */
+.rtn-ref-picker-list {
+  --rtn-accent: #B91C1C;
+  --rtn-accent-bg-soft: rgba(185, 28, 28, 0.06);
+}

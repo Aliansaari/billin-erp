@@ -676,7 +676,7 @@ exports.create = async (req, res) => {
         user:             req.user,
         target_type:      'purchase_return',
         target_id:        bill.purchase_return_id,
-        target_label:     `Purchase return ${bill.return_bill_number || `#${bill.purchase_return_id}`} dated ${bill.return_date}`,
+        target_label:     `Purchase return ${bill.return_number || `#${bill.purchase_return_id}`} dated ${bill.return_date}`,
         target_date:      bill.return_date,
         reason:           guard.reason,
         metadata:         { lock_date: lockResult.lockDate },
@@ -713,7 +713,7 @@ exports.update = async (req, res) => {
   }
 
   // ── Fiscal-lock guard on edit (earlier of old/new return_date) ───
-  const previewRet = await PurchaseReturnBill.findByPk(req.params.id, { attributes: ['purchase_return_id', 'return_date', 'return_bill_number', 'is_cancelled'] });
+  const previewRet = await PurchaseReturnBill.findByPk(req.params.id, { attributes: ['purchase_return_id', 'return_date', 'return_number', 'is_cancelled'] });
   if (!previewRet) return res.status(404).json({ error: 'Purchase return not found' });
   if (previewRet.is_cancelled) return res.status(400).json({ error: 'Cannot edit a cancelled return' });
   const oldDateStr = previewRet.return_date && String(previewRet.return_date).slice(0, 10);
@@ -841,7 +841,7 @@ exports.update = async (req, res) => {
     await writeStockLedgerReversal({
       referenceId: existing.purchase_return_id,
       transactionType: 'Purchase Return',
-      reason: `Purchase Return ${existing.bill_number || '#' + existing.purchase_return_id} edited`,
+      reason: `Purchase Return ${existing.return_number || '#' + existing.purchase_return_id} edited`,
       userId: req.user?.user_id,
       t,
       skipIdempotencyCheck: true,
@@ -1057,7 +1057,7 @@ exports.update = async (req, res) => {
         user:             req.user,
         target_type:      'purchase_return',
         target_id:        existing.purchase_return_id,
-        target_label:     `Purchase return ${existing.return_bill_number || `#${existing.purchase_return_id}`} edited (date ${oldDateStr || '—'} → ${newDateStr || oldDateStr || '—'})`,
+        target_label:     `Purchase return ${existing.return_number || `#${existing.purchase_return_id}`} edited (date ${oldDateStr || '—'} → ${newDateStr || oldDateStr || '—'})`,
         target_date:      newDateStr || oldDateStr || null,
         reason:           guard.reason,
         metadata:         { lock_date: lockResult.lockDate, old_date: oldDateStr, new_date: newDateStr || oldDateStr },
@@ -1082,7 +1082,7 @@ exports.update = async (req, res) => {
 
 exports.cancel = async (req, res) => {
   // Fiscal-lock guard on cancel — probe is the return's own date.
-  const previewCancel = await PurchaseReturnBill.findByPk(req.params.id, { attributes: ['purchase_return_id', 'return_date', 'return_bill_number', 'is_cancelled'] });
+  const previewCancel = await PurchaseReturnBill.findByPk(req.params.id, { attributes: ['purchase_return_id', 'return_date', 'return_number', 'is_cancelled'] });
   if (!previewCancel) return res.status(404).json({ error: 'Return not found' });
   if (previewCancel.is_cancelled) return res.status(400).json({ error: 'Return already cancelled' });
   const cancelDateStr = previewCancel.return_date && String(previewCancel.return_date).slice(0, 10);
@@ -1210,7 +1210,7 @@ exports.cancel = async (req, res) => {
         user:             req.user,
         target_type:      'purchase_return',
         target_id:        bill.purchase_return_id,
-        target_label:     `Purchase return ${bill.return_bill_number || `#${bill.purchase_return_id}`} cancelled (was dated ${cancelDateStr})`,
+        target_label:     `Purchase return ${bill.return_number || `#${bill.purchase_return_id}`} cancelled (was dated ${cancelDateStr})`,
         target_date:      cancelDateStr,
         reason:           guard.reason,
         metadata:         { lock_date: lockResult.lockDate, action: 'cancel' },
@@ -1226,3 +1226,19 @@ exports.cancel = async (req, res) => {
     respondWithError(res, error);
   }
 };
+
+// Edit and cancel run lookups and the fiscal-lock check before their own
+// try/catch. A failure there used to escape as an unhandled rejection and
+// leave the request with no response, so the screen just hung on Save.
+// Every error now gets a reply.
+for (const name of ['update', 'cancel']) {
+  const handler = exports[name];
+  exports[name] = async (req, res) => {
+    try {
+      await handler(req, res);
+    } catch (error) {
+      console.error(`Purchase return ${name} error:`, error);
+      if (!res.headersSent) respondWithError(res, error);
+    }
+  };
+}

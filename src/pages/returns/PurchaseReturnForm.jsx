@@ -16,7 +16,9 @@ import { useDatePopup } from '../../components/keyboard/DatePopup';
 import FiscalLockOverrideModal from '../../components/FiscalLockOverrideModal';
 import { partySelectProps } from '../../utils/partySelectProps';
 import confirmPrint, { printSummary } from '../../utils/confirmPrint';
-import './return-form.css';
+import '../purchase/purchase-bill-form.css';
+import './return-form.css'; // ref-bill picker modal rows
+import './purchase-return-form.css';
 import { getPref, setPref, clearPref } from '../../store/prefSync';
 
 const fmtN = (v) => parseFloat(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
@@ -111,7 +113,7 @@ export default function PurchaseReturnForm() {
   // F6 = Jump to Refund ₹ input.
   const refundInputRef  = useRef(null);
   const [tblHeight, setTblHeight] = useState(300);
-  const eRefs = [prodRef, sizeRef, rateRef, qtyRef, discRef, gstRef];
+  const eRefs = [prodRef, sizeRef, qtyRef, rateRef, discRef, gstRef];
 
   useLayoutEffect(() => {
     const el = tableWrapRef.current;
@@ -189,6 +191,7 @@ export default function PurchaseReturnForm() {
         setRefBill({
           purchase_bill_id: data.reference_bill_id,
           bill_number: data.reference_bill_number,
+          supplier_id: data.supplier_id,
         });
       }
       if (data.return_mode === 'Amount') {
@@ -239,7 +242,7 @@ export default function PurchaseReturnForm() {
     e.preventDefault();
     const nr = e.key === 'ArrowDown' ? Math.min(ri + 1, items.length - 1) : Math.max(ri - 1, 0);
     if (nr === ri) return;
-    const cell = document.getElementById(`sc-${nr}-${ci}`);
+    const cell = document.getElementById(`tc-${nr}-${ci}`);
     if (cell) { const inp = cell.querySelector('input'); inp?.focus(); inp?.select?.(); }
   };
 
@@ -358,6 +361,7 @@ export default function PurchaseReturnForm() {
         bill_number: data.bill_number,
         bill_date: data.bill_date,
         total_amount: data.total_amount,
+        supplier_id: data.supplier_id,
       });
       form.setFieldValue('supplier_id', data.supplier_id);
       setCgstPct(parseFloat(data.cgst_pct) || 0);
@@ -577,7 +581,7 @@ export default function PurchaseReturnForm() {
 
   // F3 = toggle focus between Barcode and items table. Quantity column
   // is at ciIdx=5 in this form.
-  const isInItemsTable = (el) => !!(el && el.closest && el.closest('.rtn-tbl-wrap'));
+  const isInItemsTable = (el) => !!(el && el.closest && el.closest('.pbf-tbl-wrap'));
   const focusBarcode = () => {
     barcodeRef.current?.focus?.();
     barcodeRef.current?.select?.();
@@ -585,7 +589,7 @@ export default function PurchaseReturnForm() {
   const focusItemsTable = () => {
     const wrap = tableWrapRef.current;
     if (!wrap) return;
-    const qtyCells = wrap.querySelectorAll('[id^="sc-"][id$="-5"] input');
+    const qtyCells = wrap.querySelectorAll('[id^="tc-"][id$="-5"] input');
     if (qtyCells.length === 0) return;
     const target = qtyCells[qtyCells.length - 1];
     target.focus();
@@ -606,7 +610,7 @@ export default function PurchaseReturnForm() {
   }, []);
 
   const numCell = (ri, ci, val, field, min) => (
-    <div id={`sc-${ri}-${ci}`}>
+    <div id={`tc-${ri}-${ci}`}>
       <InputNumber keyboard={false} variant="borderless" value={val}
         onChange={(v) => updateItem(items[ri]?.key, field, v ?? 0)}
         onKeyDown={(e) => navTbl(e, ri, ci)} min={min ?? 0}
@@ -614,7 +618,7 @@ export default function PurchaseReturnForm() {
     </div>
   );
   const txtCell = (ri, ci, val, field) => (
-    <div id={`sc-${ri}-${ci}`}>
+    <div id={`tc-${ri}-${ci}`}>
       <Input variant="borderless" value={val}
         onChange={(e) => updateItem(items[ri]?.key, field, e.target.value)}
         onKeyDown={(e) => navTbl(e, ri, ci)} size="small"/>
@@ -707,286 +711,295 @@ export default function PurchaseReturnForm() {
 
   const isPending = balance > 0.001;
   const isPartial = parseFloat(refundAmt || 0) > 0 && isPending;
-  const statusClass = isPending ? (isPartial ? 'partial' : 'pending') : 'refunded';
+  const statusClass = isPending ? (isPartial ? 'over' : 'due') : 'paid';
   const statusLabel = isPending ? (isPartial ? 'Debit due (partial)' : 'Debit pending') : 'Refunded in full';
 
   return (
     <Form form={form} component={false}>
-      <div className="rtn-page">
+      {/* Same layout as the purchase entry (pbf-* classes from
+          purchase-bill-form.css). `prf-return` swaps the accent to crimson
+          and adds the return-only pieces: link to bill, reason, refund. */}
+      <div className="pbf-page prf-return">
 
-        <section className="rtn-top">
-          <div className="rtn-top-inner">
+        <section className="pbf-top">
+          <div className="pbf-top-inner">
 
-            <div className="rtn-top-head">
-              <span className="rtn-pill">
-                <span className="arrow">↶</span>
-                {isEdit ? 'Edit Purchase Return' : 'Purchase Return / Debit Note'}
-              </span>
-              <div className="rtn-doc">
-                <span>Return no.</span>
-                <b>{returnNo || `New · ${dayjs().format('DD MMM YYYY')}`}</b>
+            <div className="pbf-top-head pbf-top-head--compact">
+              <div className="pbf-top-head-left">
+                <span className="pbf-chip">
+                  <span className="prf-chip-arrow" aria-hidden>↶</span>
+                  {isEdit ? 'Edit Purchase Return' : 'Purchase Return'}
+                </span>
+                <span className="pbf-billno-box">
+                  <span className="pbf-billno-lbl">Return no.</span>
+                  <span className="pbf-billno-val">{returnNo || 'New'}</span>
+                </span>
+                {!isEdit && (
+                  <div className={`pbf-mode-apple ${returnMode === 'Amount' ? 'is-amount' : 'is-item'}`} role="tablist">
+                    <span className="pbf-mode-apple-thumb" aria-hidden />
+                    <button type="button" role="tab" aria-selected={returnMode === 'Items'}
+                      className={`pbf-mode-apple-opt ${returnMode === 'Items' ? 'active' : ''}`}
+                      onClick={() => setReturnMode('Items')}>
+                      Items
+                    </button>
+                    <button type="button" role="tab" aria-selected={returnMode === 'Amount'}
+                      className={`pbf-mode-apple-opt ${returnMode === 'Amount' ? 'active' : ''}`}
+                      onClick={() => { setReturnMode('Amount'); setTimeout(() => amountOnlyRef.current?.focus(), 50); }}>
+                      Amount
+                    </button>
+                  </div>
+                )}
               </div>
-              {company && <span className="rtn-company">· {company}</span>}
-
-              {!isEdit && (
-                <div className="rtn-mode-toggle">
-                  <button type="button"
-                    className={`rtn-mode-opt ${returnMode === 'Items' ? 'active' : ''}`}
-                    onClick={() => setReturnMode('Items')}>Items</button>
-                  <button type="button"
-                    className={`rtn-mode-opt ${returnMode === 'Amount' ? 'active' : ''}`}
-                    onClick={() => { setReturnMode('Amount'); setTimeout(() => amountOnlyRef.current?.focus(), 50); }}>
-                    Amount only
-                  </button>
+              {company && (
+                <div className="pbf-top-head-center">
+                  <span className="pbf-chip pbf-chip-company" title={company}>{company}</span>
                 </div>
               )}
-              {/* Customize — column-toggle popover. Pushed to the right
-                  edge of the head strip via margin-left: auto so it
-                  reads as a separate affordance from the mode toggle. */}
-              <Popover content={prfCustomizeContent} title="Customize columns" trigger="click" placement="bottomRight">
-                <button type="button" className="sbf-cols-btn" style={{ marginLeft: 'auto' }} title="Customize the items table columns">
-                  <SettingOutlined /> Customize
-                </button>
-              </Popover>
-            </div>
-
-            <div className="rtn-top-row">
-              {/* Source godown — where the returned goods leave from.
-                  Defaults to the referenced bill's godown when one is
-                  loaded. Hidden when the Multi-warehouse master toggle
-                  is OFF — default godown pre-fill keeps submission honest. */}
-              {multiWarehouseOn && (
-                <div className="rtn-field" style={{ flex: '0 0 180px' }}>
+              <div className="pbf-top-head-right">
+                {/* Source godown — where the goods leave from. Locked on
+                    edit; hidden when Multi-warehouse is off. */}
+                {multiWarehouseOn && (
                   <Form.Item name="godown_id" noStyle rules={[{ required: true, message: ' ' }]}>
                     <Select
+                      size="small"
+                      style={{ width: 180 }}
                       placeholder="Godown *"
                       disabled={isEdit}
                       options={godowns.map((g) => ({ value: g.godown_id, label: `${g.code} — ${g.name}` }))}
                     />
                   </Form.Item>
-                </div>
-              )}
-              <div className="rtn-field">
-                <Form.Item name="supplier_id" noStyle rules={[{ required: true, message: ' ' }]}>
-                  <Select showSearch placeholder="Supplier *" allowClear optionFilterProp="label"
-                    {...partySelectProps(parties, 'Supplier')}/>
+                )}
+                <Form.Item name="return_date" noStyle rules={[{ required: true, message: ' ' }]}>
+                  <DatePicker style={{ width: 140 }} format="DD-MM-YYYY" placeholder="Return date *" size="small"/>
+                </Form.Item>
+                <Popover content={prfCustomizeContent} title="Customize columns" trigger="click" placement="bottomRight">
+                  <button type="button" className="sbf-cols-btn" title="Customize the items table columns">
+                    <SettingOutlined /> Customize
+                  </button>
+                </Popover>
+              </div>
+            </div>
+
+            {/* Supplier · linked bill · reason — the return's own header
+                fields, in the slots the purchase entry uses for supplier
+                and transport details. */}
+            <div className="pbf-top-row prf-top-row">
+              <div className="pbf-field">
+                <Form.Item name="supplier_id" noStyle
+                  rules={[{ required: true, message: 'Select a supplier' }]}>
+                  <Select showSearch placeholder="Supplier *" optionFilterProp="label"
+                    style={{ width: '100%' }}
+                    {...partySelectProps(parties, 'Supplier')}
+                    onSelect={(v) => {
+                      // A linked bill belongs to one supplier. Picking a
+                      // different supplier unlinks it so the save isn't
+                      // rejected for a supplier mismatch.
+                      if (refBill?.supplier_id && v !== refBill.supplier_id) setRefBill(null);
+                      setTimeout(() => barcodeRef.current?.focus(), 50);
+                    }}/>
                 </Form.Item>
               </div>
-              <div className="rtn-field">
+              <div className="pbf-field">
                 {refBill ? (
-                  <div style={{ display: 'flex', alignItems: 'center', height: 38 }}>
-                    <span className="rtn-ref-pill">
-                      Ref: {refBill.bill_number}
-                      <span className="clear" onClick={clearReference} title="Remove reference">×</span>
-                    </span>
-                  </div>
+                  <span className="prf-ref-pill" title={`Linked to purchase bill ${refBill.bill_number}`}>
+                    <span className="prf-ref-lbl">Bill</span>
+                    <span className="prf-ref-val">{refBill.bill_number}</span>
+                    <button type="button" className="prf-ref-clear" onClick={clearReference}
+                      title="Remove link" aria-label="Remove link to purchase bill">×</button>
+                  </span>
                 ) : (
-                  <button type="button" className="rtn-act" style={{ height: 38 }} onClick={openRefPicker}>
+                  <button type="button" className="prf-link-btn" onClick={openRefPicker}>
                     Link to purchase bill
                   </button>
                 )}
               </div>
-              <div className="rtn-field">
-                <Form.Item name="return_date" noStyle rules={[{ required: true, message: ' ' }]}>
-                  <DatePicker style={{ width: '100%' }} format="DD-MM-YYYY" placeholder="Return date *"/>
-                </Form.Item>
-              </div>
-              <div className="rtn-field">
+              <div className="pbf-field">
                 <Form.Item name="reason" noStyle>
-                  <Input placeholder="Reason (defective, shortage, etc.)"/>
+                  <Input placeholder="Reason (defective, shortage…)"/>
                 </Form.Item>
               </div>
+              {selectedParty && (
+                <div className="prf-party-bal" title="Supplier's current balance">
+                  <span className="k">Balance</span>
+                  <span className={`v ${parseFloat(selectedParty.current_balance || 0) >= 0 ? 'dr' : 'cr'}`}>
+                    ₹{Math.abs(parseFloat(selectedParty.current_balance || 0)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    {' '}{parseFloat(selectedParty.current_balance || 0) >= 0 ? 'Dr' : 'Cr'}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {selectedParty && (
-              <div className="rtn-party-info">
-                {selectedParty.city && <span>{selectedParty.city}</span>}
-                {selectedParty.mobile_1 && <span>📞 <b>{selectedParty.mobile_1}</b></span>}
-                <span>Balance <b className={parseFloat(selectedParty.current_balance || 0) >= 0 ? 'pos' : 'neg'}>
-                  ₹{Math.abs(parseFloat(selectedParty.current_balance || 0)).toFixed(2)} {parseFloat(selectedParty.current_balance || 0) >= 0 ? 'Dr' : 'Cr'}
-                </b></span>
+            {returnMode === 'Items' ? (
+              <div className="pbf-entry-ledger">
+                <div className="pbf-entry-grid prf-entry-grid">
+                  <div className="pbf-cell">
+                    <div className="pbf-cell-lbl">Barcode</div>
+                    <Input ref={barcodeRef} value={entry.barcode} placeholder="Scan or type"
+                      onChange={(e) => setEntry((p) => ({ ...p, barcode: e.target.value }))}
+                      onPressEnter={(e) => { const val = e.target.value.trim(); if (val) { e.target.value = ''; handleScan(val); } }}
+                      onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); prodRef.current?.focus(); } }}/>
+                  </div>
+                  <div className="pbf-cell has-arrow">
+                    <div className="pbf-cell-lbl">Category</div>
+                    <Select value={activeCatId} placeholder="Category" showSearch
+                      filterOption={(input, opt) => !input || opt.children.toLowerCase().includes(input.toLowerCase())}
+                      allowClear notFoundContent={null} dropdownMatchSelectWidth={300}
+                      onChange={(v, opt) => {
+                        justSelectedRef.current = false;
+                        setActiveCatId(v || null);
+                        setEntry((p) => ({ ...p, category_id: v || null, category_name: opt?.children || '', product_name: '', product_id: null }));
+                      }}>
+                      {cats.map((c) => <Select.Option key={c.category_id} value={c.category_id}>{c.category_name}</Select.Option>)}
+                    </Select>
+                  </div>
+                  <div className="pbf-cell has-arrow">
+                    <div className="pbf-cell-lbl">Product</div>
+                    <Select key={activeCatId ?? 'no-cat'} ref={prodRef}
+                      showSearch filterOption={false} optionLabelProp="label"
+                      value={entry.product_id || undefined}
+                      open={prodOpen}
+                      onDropdownVisibleChange={(v) => setProdOpen(v)}
+                      onSearch={(v) => { if (v) setProdOpen(true); handleProdSearch(v); }}
+                      onSelect={(val, opt) => { setProdOpen(false); handleProdSel(val, opt); }}
+                      onFocus={() => {
+                        if (justSelectedRef.current) {
+                          justSelectedRef.current = false;
+                          requestAnimationFrame(() => { prodRef.current?.blur(); qtyRef.current?.focus(); });
+                        }
+                      }}
+                      onClear={() => { setProdOpen(false); setEntry((p) => ({ ...p, product_id: null, product_name: '' })); }}
+                      allowClear placeholder={activeCatId ? 'Product name (in category)' : 'Product name'} notFoundContent={null}
+                      listHeight={320} dropdownMatchSelectWidth={460}>
+                      {prodOpts.map((p) => (
+                        <Select.Option key={p.product_id} value={p.product_id} label={p.product_name} product={p}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+                            <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--fg-primary)' }}>{p.product_name}</span>
+                            <span style={{ color: '#B91C1C', fontWeight: 700, fontSize: 12 }}>₹{parseFloat(p.purchase_rate || 0).toFixed(2)}</span>
+                          </div>
+                        </Select.Option>
+                      ))}
+                    </Select>
+                  </div>
+                  {/* Qty before Rate — same typing rhythm as the purchase entry. */}
+                  {[
+                    { l: 'Size',   ref: sizeRef, f: 'size',                v: entry.size,                            i: 1, t: 'txt' },
+                    { l: 'Qty',    ref: qtyRef,  f: 'quantity',            v: entry.quantity || undefined,           i: 2, t: 'num', min: 0 },
+                    { l: 'Rate ₹', ref: rateRef, f: 'rate',                v: entry.rate || undefined,               i: 3, t: 'num', min: 0 },
+                    { l: 'Disc%',  ref: discRef, f: 'discount_percentage', v: entry.discount_percentage || undefined, i: 4, t: 'num', min: 0 },
+                    { l: 'GST%',   ref: gstRef,  f: 'gst_rate',            v: entry.gst_rate || undefined,           i: 5, t: 'num', min: 0 },
+                  ].map(({ l, ref, f, v, i, t, min }) => (
+                    <div key={f} className={`pbf-cell ${t === 'num' ? 'numeric' : ''}`}>
+                      <div className="pbf-cell-lbl">{l}</div>
+                      {t === 'txt'
+                        ? <Input ref={ref} value={v} placeholder="" onChange={(e) => ue(f, e.target.value)} onKeyDown={(e) => eKey(e, i)}/>
+                        : <InputNumber keyboard={false} ref={ref} value={v} style={{ width: '100%' }} min={min} placeholder=""
+                            onChange={(vv) => ue(f, vv || 0)} onKeyDown={(e) => eKey(e, i)}/>
+                      }
+                    </div>
+                  ))}
+                  <button className="pbf-cell add" onClick={addItem} type="button">
+                    <span className="pbf-cell-add-text">ADD</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="prf-amount-panel">
+                <div>
+                  <div className="prf-amount-title">Amount-only return</div>
+                  <div className="prf-amount-hint">A debit note for the amount below. Stock is not touched. Use it for rate differences, shortage claims or damage that is not sent back.</div>
+                </div>
+                <InputNumber ref={amountOnlyRef} keyboard={false} size="large" min={0}
+                  style={{ width: '100%' }}
+                  value={amountOnly || undefined}
+                  onChange={(v) => setAmountOnly(v || 0)}
+                  placeholder="0.00" prefix="₹"/>
               </div>
             )}
 
-            {returnMode === 'Items' ? (
-              <div className="rtn-top-row-2">
-                <div className="rtn-field">
-                  <Input ref={barcodeRef} value={entry.barcode} placeholder="Barcode / scan"
-                    onChange={(e) => setEntry((p) => ({ ...p, barcode: e.target.value }))}
-                    onPressEnter={(e) => { const val = e.target.value.trim(); if (val) { e.target.value = ''; handleScan(val); } }}
-                    onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); prodRef.current?.focus(); } }}/>
-                </div>
-                <div className="rtn-field">
-                  <Select value={activeCatId} placeholder="Category" showSearch
-                    filterOption={(input, opt) => !input || opt.children.toLowerCase().includes(input.toLowerCase())}
-                    allowClear notFoundContent={null} dropdownMatchSelectWidth={300}
-                    onChange={(v, opt) => {
-                      justSelectedRef.current = false;
-                      setActiveCatId(v || null);
-                      setEntry((p) => ({ ...p, category_id: v || null, category_name: opt?.children || '', product_name: '', product_id: null }));
-                    }}>
-                    {cats.map((c) => <Select.Option key={c.category_id} value={c.category_id}>{c.category_name}</Select.Option>)}
-                  </Select>
-                </div>
-                <div className="rtn-field">
-                  <Select key={activeCatId ?? 'no-cat'} ref={prodRef}
-                    showSearch filterOption={false} optionLabelProp="label"
-                    value={entry.product_id || undefined}
-                    open={prodOpen}
-                    onDropdownVisibleChange={(v) => setProdOpen(v)}
-                    onSearch={(v) => { if (v) setProdOpen(true); handleProdSearch(v); }}
-                    onSelect={(val, opt) => { setProdOpen(false); handleProdSel(val, opt); }}
-                    onFocus={() => {
-                      if (justSelectedRef.current) {
-                        justSelectedRef.current = false;
-                        requestAnimationFrame(() => { prodRef.current?.blur(); qtyRef.current?.focus(); });
-                      }
-                    }}
-                    onClear={() => { setProdOpen(false); setEntry((p) => ({ ...p, product_id: null, product_name: '' })); }}
-                    allowClear placeholder="Product name" notFoundContent={null}
-                    listHeight={320} dropdownMatchSelectWidth={460}>
-                    {prodOpts.map((p) => (
-                      <Select.Option key={p.product_id} value={p.product_id} label={p.product_name} product={p}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                          <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--fg-primary)' }}>{p.product_name}</span>
-                          <span style={{ color: 'var(--rtn-accent, #B91C1C)', fontWeight: 700, fontSize: 12 }}>₹{parseFloat(p.purchase_rate || 0).toFixed(2)}</span>
-                        </div>
-                      </Select.Option>
-                    ))}
-                  </Select>
-                </div>
-                {[
-                  { l: 'Size',   ref: sizeRef, f: 'size',                v: entry.size,                            i: 1, t: 'txt' },
-                  { l: 'Rate ₹', ref: rateRef, f: 'rate',                v: entry.rate || undefined,               i: 2, t: 'num', min: 0 },
-                  { l: 'Qty',    ref: qtyRef,  f: 'quantity',            v: entry.quantity || undefined,           i: 3, t: 'num', min: 0 },
-                  { l: 'Disc%',  ref: discRef, f: 'discount_percentage', v: entry.discount_percentage || undefined, i: 4, t: 'num', min: 0 },
-                  { l: 'GST%',   ref: gstRef,  f: 'gst_rate',            v: entry.gst_rate || undefined,           i: 5, t: 'num', min: 0 },
-                ].map(({ l, ref, f, v, i, t, min }) => (
-                  <div key={f} className="rtn-field">
-                    {t === 'txt'
-                      ? <Input ref={ref} value={v} placeholder={l} onChange={(e) => ue(f, e.target.value)} onKeyDown={(e) => eKey(e, i)}/>
-                      : <InputNumber keyboard={false} ref={ref} value={v} style={{ width: '100%' }} min={min} placeholder={l}
-                          onChange={(vv) => ue(f, vv || 0)} onKeyDown={(e) => eKey(e, i)}/>
-                    }
-                  </div>
-                ))}
-                <button onClick={addItem} className="rtn-add-btn">+ ADD</button>
-              </div>
-            ) : (
-              <div className="rtn-amount-box">
-                <div>
-                  <div className="label">Amount-only return</div>
-                  <div className="hint">Straight debit note for ₹ below. Stock isn't affected. Use for rate adjustments, shortage claims, or damages that don't physically return stock.</div>
-                </div>
-                <div className="hero-input">
-                  <InputNumber ref={amountOnlyRef} keyboard={false} size="large" min={0}
-                    style={{ width: '100%', fontSize: 22 }}
-                    value={amountOnly || undefined}
-                    onChange={(v) => setAmountOnly(v || 0)}
-                    placeholder="0.00" prefix="₹"/>
-                </div>
-              </div>
-            )}
           </div>
         </section>
 
-        {returnMode === 'Items' && (
-          <section className="rtn-mid">
-            <div className="rtn-mid-card">
-              <div ref={tableWrapRef} className="rtn-tbl-wrap">
+        <section className="pbf-mid">
+          {returnMode === 'Items' && (
+            <div className="pbf-mid-card">
+              <div ref={tableWrapRef} className="pbf-tbl-wrap">
                 <Table columns={cols} dataSource={items} rowKey="key"
                   size="small" pagination={false} loading={pgLoading}
                   scroll={items.length ? { x: 1086, y: tblHeight } : { y: tblHeight }}
-                  locale={{
-                    emptyText: (
-                      <div className="rtn-empty">
-                        <div className="rtn-empty-icon">↶</div>
-                        <div className="rtn-empty-main">Scan a barcode or pick a purchase bill to return items</div>
-                        <div className="rtn-empty-sub">
-                          <b>scan a barcode</b> · <b>search a product</b> · <b>link a purchase bill</b> to auto-fill all its items.
-                        </div>
-                        <div className="rtn-empty-hints">
-                          <span><kbd>F1</kbd> save &amp; refund</span>
-                          <span><kbd>F8</kbd> save debit</span>
-                          <span><kbd>Esc</kbd> go back</span>
-                        </div>
-                      </div>
-                    ),
-                  }}/>
+                  locale={{ emptyText: <span /> }}/>
               </div>
             </div>
-          </section>
-        )}
-        {returnMode === 'Amount' && <section className="rtn-mid"><div style={{ flex: 1 }}/></section>}
+          )}
+        </section>
 
-        <section className="rtn-bottom">
-          <div className="rtn-bottom-inner">
+        <section className="pbf-bottom">
+          <div className="pbf-bottom-inner">
 
-            <div className="rtn-bb-left">
-              <div className="rtn-card rtn-summary">
-                <div className="rtn-counters">
-                  <div className="rtn-counter items"><div className="k">Items</div><div className="v">{returnMode === 'Amount' ? '—' : items.length}</div></div>
-                  <div className="rtn-counter qty"><div className="k">Qty</div><div className="v">{returnMode === 'Amount' ? '—' : totalQty.toFixed(1)}</div></div>
-                  <div className="rtn-counter val"><div className="k">Box</div><div className="v">{returnMode === 'Amount' ? '—' : boxQty.toFixed(1)}</div></div>
+            <div className="pbf-bb-left">
+              <div className="pbf-card pbf-summary">
+                <div className="pbf-counters">
+                  <div className="pbf-counter items"><div className="k">Items</div><div className="v">{returnMode === 'Amount' ? '—' : items.length}</div></div>
+                  <div className="pbf-counter qty"><div className="k">Qty</div><div className="v">{returnMode === 'Amount' ? '—' : totalQty.toFixed(1)}</div></div>
+                  <div className="pbf-counter box"><div className="k">Box</div><div className="v">{returnMode === 'Amount' ? '—' : boxQty.toFixed(1)}</div></div>
                 </div>
-                <div className="rtn-summary-notes">
-                  <span className="rtn-lbl">Notes</span>
+                <div className="pbf-summary-notes">
+                  <span className="pbf-lbl">Notes</span>
                   <Form.Item name="remarks" noStyle>
-                    <Input.TextArea rows={5} maxLength={1000} placeholder="Internal notes for this return…" className="rtn-notes-ta"/>
+                    <Input.TextArea rows={5} maxLength={1000} placeholder="Internal notes for this return…" className="pbf-notes-ta"/>
                   </Form.Item>
                 </div>
               </div>
             </div>
 
-            <div className="rtn-bb-right">
-              <div className="rtn-card rtn-totals">
-                <div className="rtn-tot-lines">
-                  <div className="rtn-tot-line total-row">
+            <div className="pbf-bb-right">
+              <div className="pbf-card pbf-totals">
+                <div className="pbf-tot-lines">
+                  <div className="pbf-tot-line total-row">
                     <span className="k">Total</span>
-                    <span className="rtn-val-box">{fmtN(taxableAmt)}</span>
+                    <span className="pbf-val-box">{fmtN(taxableAmt)}</span>
                   </div>
-                  <div className="rtn-tot-line with-pct">
+                  <div className="pbf-tot-line with-pct">
                     <span className="k">GST (C+S)</span>
                     <InputNumber keyboard={false} size="small" min={0} max={100}
-                      className="rtn-pct-in" style={{ width: '100%' }}
+                      className="pbf-pct-in" style={{ width: '100%' }}
                       value={effCgstPct || undefined} disabled={gstMode === 'product' || returnMode === 'Amount'}
                       onChange={(v) => { const n = v || 0; setCgstPct(n); setSgstPct(n); }}
                       formatter={(v) => v ? `${v}%` : ''} parser={(v) => v?.replace('%', '') || ''} placeholder="%"/>
-                    <span className="rtn-val-box">{fmtN(cgst + sgst)}</span>
+                    <span className="pbf-val-box">{fmtN(cgst + sgst)}</span>
                   </div>
-                  <div className="rtn-tot-line with-pct">
+                  <div className="pbf-tot-line with-pct">
                     <span className="k">IGST</span>
                     <InputNumber keyboard={false} size="small" min={0} max={100}
-                      className="rtn-pct-in" style={{ width: '100%' }}
+                      className="pbf-pct-in" style={{ width: '100%' }}
                       value={igstPct || undefined} disabled={returnMode === 'Amount'}
                       onChange={(v) => setIgstPct(v || 0)}
                       formatter={(v) => v ? `${v}%` : ''} parser={(v) => v?.replace('%', '') || ''} placeholder="%"/>
-                    <span className="rtn-val-box">{fmtN(igstAmt)}</span>
+                    <span className="pbf-val-box">{fmtN(igstAmt)}</span>
                   </div>
-                  <div className="rtn-tot-line gst-total">
+                  <div className="pbf-tot-line gst-total">
                     <span className="k">Total GST</span>
-                    <span className="rtn-val-box gst-val">{fmtN(totalGST)}</span>
+                    <span className="pbf-val-box gst-val">{fmtN(totalGST)}</span>
                   </div>
-                  <div className="rtn-tot-line extras">
+                  <div className="pbf-tot-line extras">
                     <span className="k">Extras</span>
                     <Form.Item name="other_charges" noStyle>
-                      <InputNumber keyboard={false} size="small" min={0} placeholder="Other" className="rtn-amt-in" style={{ width: '100%' }}/>
+                      <InputNumber keyboard={false} size="small" min={0} placeholder="Other" className="pbf-amt-in" style={{ width: '100%' }}/>
                     </Form.Item>
                     <Form.Item name="freight_charges" noStyle>
-                      <InputNumber keyboard={false} size="small" min={0} placeholder="Freight" className="rtn-amt-in" style={{ width: '100%' }}/>
+                      <InputNumber keyboard={false} size="small" min={0} placeholder="Freight" className="pbf-amt-in" style={{ width: '100%' }}/>
                     </Form.Item>
                   </div>
-                  <div className="rtn-tot-line with-pct">
+                  <div className="pbf-tot-line with-pct">
                     <span className="k">Bill Disc</span>
                     <Form.Item name="discount_percentage" noStyle>
                       <InputNumber keyboard={false} size="small" min={0} max={100} placeholder="%"
                         disabled={returnMode === 'Amount'}
-                        className="rtn-pct-in" style={{ width: '100%' }}
+                        className="pbf-pct-in" style={{ width: '100%' }}
                         formatter={(v) => v ? `${v}%` : ''} parser={(v) => v?.replace('%', '') || ''}
                         onChange={(pct) => { discAmtEditingRef.current = false; setDiscAmtVal(+(subTotal * (pct || 0) / 100).toFixed(2)); }}/>
                     </Form.Item>
                     <InputNumber keyboard={false} size="small" min={0} placeholder="₹ amt"
-                      className="rtn-amt-in" style={{ width: '100%' }}
+                      className="pbf-amt-in" style={{ width: '100%' }}
                       value={discAmtVal || undefined}
                       disabled={returnMode === 'Amount'}
                       onFocus={() => { discAmtEditingRef.current = true; }}
@@ -995,32 +1008,34 @@ export default function PurchaseReturnForm() {
                         discAmtEditingRef.current = true;
                         setDiscAmtVal(amt || 0);
                         const pct = subTotal > 0 ? +((amt || 0) / subTotal * 100).toFixed(4) : 0;
-                        form.setFieldValue('discount_percentage', +pct.toFixed(2));
+                        form.setFieldValue('discount_percentage', pct);
                       }}/>
                   </div>
                 </div>
               </div>
 
-              <div className="rtn-card rtn-refund">
-                <div className="rtn-hero">
+              {/* Refund card — the purchase entry's payment card turned
+                  around: here money comes back from the supplier. */}
+              <div className="pbf-card pbf-payment">
+                <div className="pbf-net-hero">
                   <span className="k">Return total ₹</span>
                   <span className="v">{roundedTotal.toLocaleString('en-IN')}</span>
                 </div>
-                <div className="rtn-pay-line">
-                  <span className="k">Mode</span>
+                <div className="pbf-pay-line">
+                  <span className="k">Refund mode</span>
                   <Form.Item name="refund_method" noStyle initialValue="Cash">
                     <Select>
                       {PAY_MODES.map((m) => <Select.Option key={m} value={m}>{m}</Select.Option>)}
                     </Select>
                   </Form.Item>
                 </div>
-                <div className="rtn-pay-line">
+                <div className="pbf-pay-line">
                   <span className="k">Refund ₹</span>
                   <Form.Item name="refund_amount" noStyle>
                     <InputNumber ref={refundInputRef} keyboard={false} min={0} max={maxRefund} placeholder="0.00" style={{ width: '100%' }}/>
                   </Form.Item>
                 </div>
-                <div className={`rtn-status ${statusClass}`}>
+                <div className={`pbf-status ${statusClass}`}>
                   <span className="k">{statusLabel}</span>
                   <span className="v">{fmtN(Math.abs(balance))}</span>
                 </div>
