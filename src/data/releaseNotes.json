@@ -2,6 +2,17 @@
   "_about": "What's new in each ZEHEN version. Shown inside the app (Settings > Software Update, and after an update) and copied into the update feed by scripts/release/publish.js so the 'update available' card can show it before downloading. Newest first. Benefits only, plain words, no internal mechanics.",
   "releases": [
     {
+      "version": "1.1.30",
+      "date": "2026-11-10",
+      "title": "Purchase returns save when you edit them, and look like the purchase entry",
+      "highlights": [
+        "Editing a purchase return saves again. Changing the supplier, items or refund on a saved return used to leave Save stuck with nothing happening.",
+        "Cancelling a purchase return works again too.",
+        "If a return is linked to a purchase bill and you pick a different supplier, the link is removed so the return still saves.",
+        "The purchase return screen now has the same layout as the purchase entry: the same header, the labelled entry row, the same table and totals. It stays red so you can always tell a return from a purchase."
+      ]
+    },
+    {
       "version": "1.1.29",
       "date": "2026-11-05",
       "title": "Esc takes you back where you came from, and tick bill lines from the keyboard",
