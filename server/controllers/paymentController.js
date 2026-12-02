@@ -1058,14 +1058,14 @@ exports.getUnpaidBills = async (req, res) => {
       const bills = await SalesBill.findAll({
         where: { customer_id: party_id, ...baseWhere },
         attributes: ['sales_bill_id', 'bill_number', 'bill_date', 'total_amount', 'paid_amount', 'balance_amount', 'due_date'],
-        order: [['bill_date', 'ASC']],
+        order: [['bill_date', 'ASC'], ['sales_bill_id', 'ASC']],
       });
       res.json(bills);
     } else {
       const bills = await PurchaseBill.findAll({
         where: { supplier_id: party_id, ...baseWhere },
         attributes: ['purchase_bill_id', 'bill_number', 'bill_date', 'total_amount', 'paid_amount', 'balance_amount', 'due_date'],
-        order: [['bill_date', 'ASC']],
+        order: [['bill_date', 'ASC'], ['purchase_bill_id', 'ASC']],
       });
       res.json(bills);
     }

@@ -808,14 +808,14 @@ export default function PrintSettings() {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, marginBottom: 8 }}>
                         <div style={{ flex: 1 }}>
-                          <label>Default printer</label>
+                          <label>Default printer on this device</label>
                           <Select
                             value={draft.printer_name || undefined}
                             onChange={v => set('printer_name', v || '')}
                             style={{ width: '100%' }}
                             allowClear
                             showSearch
-                            placeholder={printers.length ? 'Pick a printer' : 'No printers detected — type a name below'}
+                            placeholder="This device's system default"
                             options={printers.map(p => ({
                               value: p.name,
                               label: `${p.displayName || p.name}${p.isDefault ? '  (system default)' : ''}`,
@@ -846,6 +846,10 @@ export default function PrintSettings() {
                           type it exactly as it appears in Windows &rarr; Devices and Printers.
                         </div>
                       )}
+                      <p style={{ marginTop: 12, color: 'var(--fg-secondary)' }}>
+                        Printer and silent-print choices are saved only on this device for this profile.
+                        Leave the printer blank to use this device's system default. Template layouts remain shared.
+                      </p>
                       <div style={{ marginTop: 14 }}>
                         <Switch checked={draft.silent_print} onChange={v => set('silent_print', v)} />
                         <Text style={{ marginLeft: 8 }}>Silent direct print (no system dialog)</Text>

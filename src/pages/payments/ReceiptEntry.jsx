@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { Input, DatePicker, Select, Button, InputNumber, message, Checkbox, Modal, Tooltip } from 'antd';
 import {
-  CheckOutlined, MinusOutlined,
+  CheckOutlined, MinusOutlined, ArrowDownOutlined, FileTextOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { inrFormatter, inrParser } from '../../utils/indianFormat';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -18,6 +18,7 @@ import { useFiscalLockGuard, isFiscalLockCancel } from '../../hooks/useFiscalLoc
 import FiscalLockOverrideModal from '../../components/FiscalLockOverrideModal';
 import { partySelectProps } from '../../utils/partySelectProps';
 import '../../styles/bill-entry.css';
+import '../../styles/receipt-entry.css';
 
 const MODES = ['Cash', 'Card', 'UPI', 'Cheque', 'Bank Transfer'];
 
@@ -479,10 +480,20 @@ export default function ReceiptEntry() {
   };
 
   return (
-    <div className="be-page">
+    <div className="be-page rcp">
 
       {/* ── COMPACT HEADER ── */}
       <div className="be-vh">
+        <div className="rcp-title">
+          <span className="ico"><ArrowDownOutlined /></span>
+          <div>
+            <div className="t">Customer Receipt</div>
+            <div className="s">Money received against sales bills</div>
+          </div>
+        </div>
+
+        <div className="rcp-vh-sp" />
+
         <div className="be-vh-fld">
           <span className="be-k">Date</span>
           <div className="be-vh-date">
@@ -506,10 +517,6 @@ export default function ReceiptEntry() {
           />
         </div>
 
-        <div className="be-vh-tag">
-          <span className="dir">↓</span>
-          <span className="t">Customer Receipt</span>
-        </div>
       </div>
 
       {/* ── SPLIT BODY ── */}
@@ -536,7 +543,13 @@ export default function ReceiptEntry() {
             const bal = parseFloat(selectedParty.current_balance || 0);
             return (
               <div className="be-bal-card">
-                <span className="who">{selectedParty.party_name}</span>
+                <span className="rcp-av"><UserOutlined /></span>
+                <span className="who">
+                  {selectedParty.party_name}
+                  {(selectedParty.mobile_1 || selectedParty.city) && (
+                    <span className="sub">{[selectedParty.mobile_1, selectedParty.city].filter(Boolean).join(' · ')}</span>
+                  )}
+                </span>
                 <div className="amt">
                   {rupee(Math.abs(bal))}
                   <span className="s">{bal >= 0 ? 'Receivable' : 'Payable'}</span>
@@ -553,7 +566,10 @@ export default function ReceiptEntry() {
           <hr className="be-sep"/>
 
           <div className="be-fld">
-            <label className="be-lbl">Receive Amount (₹)</label>
+            <label className="be-lbl rcp-lbl-row">
+              <span>Receive Amount (₹)</span>
+              {maxPayAmt > 0 && <span className="max">Max {rupee(maxPayAmt)}</span>}
+            </label>
             <InputNumber
               ref={payAmtRef}
               className="be-big"
@@ -567,9 +583,6 @@ export default function ReceiptEntry() {
               formatter={v => v != null && v !== '' ? inrFormatter(v) : ''}
               parser={v => v.replace(/₹\s?|(,*)/g, '')}
             />
-            {maxPayAmt > 0 && (
-              <div className="be-hint-below">Max: ₹ {fmt2(maxPayAmt)}</div>
-            )}
           </div>
 
           <div className="be-fld">
@@ -678,8 +691,15 @@ export default function ReceiptEntry() {
 
           <div className="be-rows">
             {billsWithAlloc.length === 0 ? (
-              <div className="be-empty">
-                {selectedParty ? 'No outstanding bills for this customer' : 'Select a customer to see outstanding bills'}
+              <div className="be-empty rcp-empty">
+                <span className="ico">{selectedParty ? <CheckOutlined /> : <FileTextOutlined />}</span>
+                <div className="t">{selectedParty ? 'No outstanding bills' : 'Select a customer'}</div>
+                <div className="s">
+                  {selectedParty
+                    ? `${selectedParty.party_name} has no unpaid bills. Anything received now is kept as an advance.`
+                    : 'Their unpaid bills will appear here, oldest first. Tick the bills this payment covers.'}
+                </div>
+                {!selectedParty && <div className="k"><span className="kbd">F4</span> Search customer</div>}
               </div>
             ) : billsWithAlloc.map((bill, idx) => {
               const netAmt = parseFloat(bill.total_amount || 0);
@@ -739,10 +759,10 @@ export default function ReceiptEntry() {
               <span><span className="k">Max</span><b>{rupee(maxPayAmt)}</b></span>
               {payAmt > 0 && <span><span className="k">Receiving</span><b className="paid">{rupee(payAmt)}</b></span>}
               {discAmt > 0 && <span><span className="k">Disc</span><b className="disc">{rupee(discAmt)}</b></span>}
-              <span><span className="k">Net</span><b className="net">{rupee(netAmount)}</b></span>
+              <span className="net-blk"><span className="k">Net</span><b className="net">{rupee(netAmount)}</b></span>
             </>
           ) : (
-            <span style={{ color: 'var(--fg-tertiary)' }}>Tick bills to allocate this receipt</span>
+            <span className="rcp-hint">Tick bills to allocate this receipt</span>
           )}
         </div>
       </div>

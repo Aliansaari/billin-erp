@@ -1,0 +1,199 @@
+/*
+ * Receipt Entry — visual layer on top of bill-entry.css.
+ *
+ * Look only: same fields, same flow, same keys. Everything is scoped under
+ * `.be-page.rcp`, so Payment Entry (which shares bill-entry.css) is
+ * untouched. Colours come only from theme tokens, so light, dark and
+ * classic all follow.
+ */
+
+.rcp { --rcp-num: 'Source Sans 3', sans-serif; }
+
+/* ══ HEADER ══════════════════════════════════════════════════════════ */
+.rcp .be-vh { height: 66px; padding: 0 24px; gap: 16px; }
+.rcp-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rcp-title .ico {
+  width: 38px; height: 38px; border-radius: 11px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--be-accent-bg); color: var(--be-accent);
+  border: 1px solid var(--be-accent-border);
+  font-size: 16px;
+}
+.rcp-title .t { font-size: 17px; font-weight: 700; color: var(--fg-primary); line-height: 1.15; letter-spacing: -0.01em; }
+.rcp-title .s { font-size: 12px; color: var(--fg-tertiary); margin-top: 2px; }
+.rcp-vh-sp { flex: 1; }
+.rcp .be-vh-fld .be-k { font-size: 10px; letter-spacing: 1px; margin-bottom: 5px; }
+.rcp .be-vh-date .ant-picker,
+.rcp .be-vh-recpt { height: 36px; border-radius: 9px; background: var(--bg-elevated, var(--bg-panel)); }
+.rcp .be-vh-date .ant-picker { width: 160px; }
+.rcp .be-vh-recpt { width: 150px; }
+
+/* ══ BODY CARD ═══════════════════════════════════════════════════════ */
+.rcp .be-body { margin: 16px 18px 14px; border-radius: 14px; box-shadow: var(--shadow-sm); }
+
+/* ── left form ── */
+.rcp .be-left { padding: 24px 26px; }
+.rcp .be-fld { margin-bottom: 18px; }
+.rcp .be-fld .be-lbl { font-size: 10.5px; letter-spacing: 1px; color: var(--fg-tertiary); margin-bottom: 8px; }
+
+.rcp .be-fld .ant-input,
+.rcp .be-fld .ant-input-number,
+.rcp .be-fld .ant-select .ant-select-selector,
+.rcp .be-fld .ant-picker {
+  height: 42px !important;
+  border-radius: 10px !important;
+  border-color: var(--border) !important;
+  background: var(--bg-elevated, var(--bg-panel)) !important;
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.015);
+}
+.rcp .be-fld .ant-select-selection-item,
+.rcp .be-fld .ant-select-selection-placeholder { line-height: 40px !important; }
+.rcp .be-fld .ant-input-number-input { height: 40px !important; background: transparent !important; }
+.rcp .be-fld .ant-input-number .ant-input-number-input-wrap { background: transparent; }
+.rcp .be-fld .ant-input[readonly] {
+  background: var(--bg-muted) !important;
+  color: var(--fg-secondary);
+  border-style: dashed !important;
+}
+
+.rcp-lbl-row { display: flex !important; align-items: baseline; justify-content: space-between; gap: 8px; }
+.rcp-lbl-row .max {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0;
+  text-transform: none; color: var(--be-accent);
+  font-family: var(--rcp-num); font-variant-numeric: tabular-nums;
+}
+
+/* Receive amount — the one field that matters most */
+.rcp .be-fld .be-big.ant-input-number {
+  height: 60px !important;
+  border-radius: 12px !important;
+  border: 1.5px solid var(--be-accent-border) !important;
+  background: var(--bg-elevated, var(--bg-panel)) !important;
+}
+.rcp .be-fld .be-big.ant-input-number-focused {
+  border-color: var(--be-accent) !important;
+  box-shadow: 0 0 0 4px var(--be-accent-bg) !important;
+}
+.rcp .be-fld .be-big .ant-input-number-input {
+  height: 57px !important;
+  font-size: 26px; font-weight: 700; letter-spacing: -0.01em;
+  padding-left: 16px !important;
+}
+.rcp .be-fld .be-big .ant-input-number-input::placeholder { font-weight: 500; font-size: 20px; color: var(--fg-tertiary); }
+
+.rcp .be-sep { border-top: 1px solid var(--border-subtle); margin: 6px 0 20px; }
+
+/* Balance card */
+.rcp .be-bal-card {
+  padding: 12px 14px; gap: 12px;
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: none;
+  margin: -4px 0 18px;
+}
+.rcp-av {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: var(--be-accent-bg); color: var(--be-accent); font-size: 15px;
+}
+.rcp .be-bal-card .who { font-size: 14.5px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+.rcp .be-bal-card .who .sub {
+  font-size: 12px; font-weight: 500; color: var(--fg-tertiary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.rcp .be-bal-card .amt { font-size: 18px; color: var(--fg-primary); }
+.rcp .be-bal-card .amt .s { font-size: 9.5px; letter-spacing: 0.9px; color: var(--be-accent); opacity: 1; margin-top: 3px; }
+
+/* ── right: bills ── */
+.rcp .be-right { background: var(--bg-panel); }
+.rcp .be-grid-head {
+  padding: 13px 26px;
+  background: var(--bg-panel);
+  color: var(--fg-tertiary);
+  font-size: 10.5px; letter-spacing: 0.9px;
+  border-bottom: 1px solid var(--border);
+}
+.rcp .be-row {
+  padding: 14px 26px 14px 23px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.rcp .be-row.alt { background: var(--bg-panel); }
+.rcp .be-row:hover:not(.checked):not(.partial):not(.opening) { background: var(--bg-hover); }
+.rcp .be-row.checked { background: var(--be-accent-bg); }
+.rcp .be-row.partial { background: var(--warning-bg, rgba(184,146,60,0.12)); }
+.rcp .be-row.opening { background: var(--bg-muted); border-left-color: var(--fg-tertiary); }
+.rcp .be-row.opening .bn { color: var(--fg-secondary); }
+.rcp .be-row .bn { font-size: 14.5px; font-weight: 700; }
+.rcp .be-row .dt { font-size: 12.5px; color: var(--fg-secondary); }
+.rcp .be-row .amt { font-size: 13.5px; }
+.rcp .be-row .amt .sub {
+  display: block; margin-top: 2px;
+  font-size: 10.5px; font-weight: 600; color: var(--fg-tertiary);
+}
+
+/* Spread the money columns across wide screens instead of letting the
+   bill number column swallow all the spare width. */
+.rcp .be-grid-head,
+.rcp .be-row {
+  grid-template-columns: minmax(80px, 1fr) 90px minmax(100px, 1fr) minmax(100px, 1fr) 54px minmax(100px, 1fr) 80px;
+}
+.rcp .be-row .amt.bal { color: var(--fg-primary); }
+.rcp .be-row .amt.bal.partial { color: var(--warning); }
+
+/* Age as a quiet tag */
+.rcp .be-age {
+  justify-self: center;
+  display: inline-flex; flex-direction: column; align-items: center;
+  min-width: 46px; padding: 3px 8px; border-radius: 7px;
+  font-size: 12px; font-weight: 700; line-height: 1.2;
+  background: var(--bg-muted); color: var(--fg-secondary);
+}
+.rcp .be-age.warn { background: var(--warning-bg); color: var(--warning); }
+.rcp .be-age.over { background: var(--danger-bg); color: var(--danger); }
+.rcp .be-age .over-lbl { font-size: 9.5px; font-weight: 600; }
+
+/* Empty state */
+.rcp-empty {
+  height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 40px 20px;
+  font-style: normal;
+}
+.rcp-empty .ico {
+  width: 64px; height: 64px; border-radius: 20px;
+  display: grid; place-items: center;
+  background: var(--be-accent-bg); color: var(--be-accent);
+  border: 1px solid var(--be-accent-border);
+  font-size: 26px; margin-bottom: 8px;
+}
+.rcp-empty .t { font-size: 17px; font-weight: 700; color: var(--fg-primary); letter-spacing: -0.01em; }
+.rcp-empty .s { font-size: 13.5px; color: var(--fg-tertiary); max-width: 360px; line-height: 1.5; }
+.rcp-empty .k {
+  margin-top: 10px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 600; color: var(--fg-secondary);
+}
+.rcp-empty .kbd {
+  font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
+  background: var(--bg-panel); color: var(--fg-secondary);
+  border: 1px solid var(--border-strong); border-bottom-width: 2px;
+}
+.rcp .be-rows:has(.rcp-empty) { display: flex; flex-direction: column; }
+
+/* ══ TOTALS BAR ══════════════════════════════════════════════════════ */
+.rcp .be-action-bar { padding: 12px 26px; box-shadow: none; min-height: 64px; }
+.rcp .be-action-bar .totals { gap: 32px; width: 100%; }
+.rcp .be-action-bar .totals > span { display: flex; flex-direction: column; gap: 2px; }
+.rcp .be-action-bar .totals .k { font-size: 9.5px; letter-spacing: 1px; margin: 0; }
+.rcp .be-action-bar .totals b { font-size: 16px; }
+.rcp .be-action-bar .totals .net-blk {
+  margin-left: auto;
+  flex-direction: row; align-items: center; gap: 12px;
+  padding: 8px 16px; border-radius: 12px;
+  background: var(--be-accent-bg); border: 1px solid var(--be-accent-border);
+}
+.rcp .be-action-bar .totals .net-blk .k { color: var(--be-accent); }
+.rcp .be-action-bar .totals b.net { font-size: 21px; }
+.rcp-hint { font-size: 13px; color: var(--fg-tertiary); }
